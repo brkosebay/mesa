@@ -314,6 +314,7 @@ g5p_upload_load(struct pvr_device *device, struct pvr_g5p_programs *p, unsigned 
    for (unsigned i = 0; i < prog.num_uploads; i++) {
       const struct pco_g5p_upload *u = &prog.uploads[i];
       if ((u->kind != PCO_G5P_UPLOAD_IMAGE && u->kind != PCO_G5P_UPLOAD_SAMPLER &&
+           u->kind != PCO_G5P_UPLOAD_FETCH_SAMPLER &&
            u->kind != PCO_G5P_UPLOAD_IMAGE_SIZE) || u->set ||
           u->binding >= (raw >= 12 && raw != G5P_LOAD_MS4 ? 8u : 1u)) {
          snprintf(p->load_refusal, sizeof(p->load_refusal), "a load program upload of kind %u at %u.%u",
@@ -745,10 +746,11 @@ g5p_load_background(struct pvr_cmd_buffer *cmd_buffer, const uint64_t state[][4]
       .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
       .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
    };
-   uint64_t sampler[2] = { 0 };
+   uint64_t sampler[4] = { 0 };
    const char *why = pvr_g5p_sampler_encode(&sci, false, false, &sampler[0]);
    if (why)
       return G5P_REFUSE(cmd_buffer, "the load sampler: %s", why);
+   sampler[2] = pvr_g5p_fetch_sampler_word();
 
    /* textureSize()'s block (PCO_G5P_UPLOAD_IMAGE_SIZE): width, height, layers, levels */
    const uint32_t size[4] = { width, height, 1, 1 };
@@ -772,10 +774,12 @@ g5p_load_background(struct pvr_cmd_buffer *cmd_buffer, const uint64_t state[][4]
    uint32_t data[4 * ARRAY_SIZE(p->load_upload)] = { 0 };
    for (unsigned i = 0; i < n; i++) {
       const unsigned kind = p->load_upload[i].kind;
-      const uint64_t src = kind == PCO_G5P_UPLOAD_IMAGE   ? state_bo->dev_addr.addr + 32 * p->load_upload[i].binding
-                           : kind == PCO_G5P_UPLOAD_SAMPLER ? sampler_bo->dev_addr.addr
-                                                            : size_bo->dev_addr.addr;
-      if (p->load_upload[i].dwords > (kind == PCO_G5P_UPLOAD_IMAGE ? 8u : kind == PCO_G5P_UPLOAD_SAMPLER ? 2u : 4u))
+      const bool is_sampler = kind == PCO_G5P_UPLOAD_SAMPLER || kind == PCO_G5P_UPLOAD_FETCH_SAMPLER;
+      const uint64_t src = kind == PCO_G5P_UPLOAD_IMAGE           ? state_bo->dev_addr.addr + 32 * p->load_upload[i].binding
+                           : kind == PCO_G5P_UPLOAD_SAMPLER       ? sampler_bo->dev_addr.addr
+                           : kind == PCO_G5P_UPLOAD_FETCH_SAMPLER ? sampler_bo->dev_addr.addr + 16
+                                                                  : size_bo->dev_addr.addr;
+      if (p->load_upload[i].dwords > (kind == PCO_G5P_UPLOAD_IMAGE ? 8u : is_sampler ? 2u : 4u))
          return G5P_REFUSE(cmd_buffer, "a load program upload of %u dwords", p->load_upload[i].dwords);
       data[2 * i] = (uint32_t)src;
       data[2 * i + 1] = (uint32_t)(src >> 32);

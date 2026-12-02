@@ -76,6 +76,7 @@ g5p_up_kind_str(unsigned kind)
    case PCO_G5P_UPLOAD_SSBO_ADDR: return "a storage buffer address";
    case PCO_G5P_UPLOAD_IMAGE: return "an image state";
    case PCO_G5P_UPLOAD_SAMPLER: return "a sampler";
+   case PCO_G5P_UPLOAD_FETCH_SAMPLER: return "a fetch sampler";
    case PCO_G5P_UPLOAD_PUSH: return "push constants";
    case PCO_G5P_UPLOAD_UBO: return "a uniform buffer";
    case PCO_G5P_UPLOAD_UBO_ADDR: return "a uniform buffer address";
