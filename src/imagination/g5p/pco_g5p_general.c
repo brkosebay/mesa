@@ -2395,7 +2395,7 @@ static void plan_common(struct gctx *c)
    if (g5p_usc_g4p && !g5p_usc_g4p_a9_forms && compact && c->ntex && !(c->vs && g5p_usc_g4p_vtex))
       refuse(c, "the A8 samples one image slot (common dword 0); more than four textures or vertex textures are "
                 "not captured");
-   const bool fs_fetch = !c->vs && !g5p_usc_g4p;
+   const bool fs_fetch = !c->vs && !g5p_usc_g4p && !c->key->txf_own_sampler;
    const bool use_fetch = qualified || fs_fetch;
    unsigned sampler_count = 0;
    bool fetch_sampler = false;
